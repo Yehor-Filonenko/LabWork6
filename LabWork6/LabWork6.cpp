@@ -10,6 +10,7 @@
 #include <cctype>
 #include <cwctype>
 #include <iterator>
+#include <sstream>
 
 #if _WIN32
 #define NOMINMAX
@@ -17,7 +18,7 @@
 #endif // _WIN32
 
 constexpr int STUDENT_COUNT = 20;
-constexpr int BOOK_COUNT = 10000;
+constexpr int BOOK_COUNT = 10;
 
 // DataSet
 const std::string languageSample[10] = {
@@ -45,6 +46,7 @@ const std::string firstNameSample[20] = {
     "Арсен", "Віктор", "Павло", "Степан", "Софія"
 };
 
+//struct
 struct TeachingExperience {
     bool isWorked;
     int yearsOfExp;
@@ -59,10 +61,11 @@ struct StudentInfo {
 
 struct Book {
     std::string fam;
-    std::string nazv;
+    std::string nazv; // ._.
     unsigned int year;
 };
 
+//func
 int randInt(int start, int end) {
     static std::random_device rand_dev;
     static std::mt19937       generator(rand_dev());
@@ -166,13 +169,12 @@ T readInput(const char* prompt) {
     }
 }
 
-
 template <>
 std::string readInput<std::string>(const char* prompt) {
     while (true) {
         try {
             std::string value;
-            std::cout << prompt;
+            std::cout << prompt; 
             if (!std::getline(std::cin, value)) {
 
                 std::cin.clear();
@@ -277,17 +279,26 @@ int levenshtein(const std::string& a, const std::string& b) {
     return d[n][m];
 }
 
+// _WIN32 specific
 std::string normalize(std::string s) {
     for (char& ch : s) {
         unsigned char uc = static_cast<unsigned char>(ch);
         if (uc >= 192 && uc <= 223) {
             ch = static_cast<char>(uc + 32);
-        }
-        else {
+        } else {
             ch = static_cast<char>(std::tolower(uc));
         }
     }
     return s;
+}
+std::vector<std::string> splitToWords(const std::string& s) {
+    std::vector<std::string> words;
+    std::stringstream ss(s);
+    std::string word;
+    while (ss >> word) {
+        words.push_back(word);
+    }
+    return words;
 }
 
 std::vector<Book> searchBooks(const std::vector<Book>& data, const std::string& query) {
@@ -295,20 +306,30 @@ std::vector<Book> searchBooks(const std::vector<Book>& data, const std::string& 
     if (query.empty()) return result;
 
     std::string lowerQuery = normalize(query);
+    std::vector<std::string> queryWords = splitToWords(lowerQuery);
 
     for (const auto& book : data) {
         std::string famNorm = normalize(book.fam);
         std::string nazvNorm = normalize(book.nazv);
+        std::string yearStr = std::to_string(book.year);
 
         bool isMatch = (famNorm.find(lowerQuery) != std::string::npos) ||
             (nazvNorm.find(lowerQuery) != std::string::npos) ||
-            (std::to_string(book.year).find(query) != std::string::npos);
+            (yearStr.find(query) != std::string::npos);
 
         if (!isMatch) {
-            int threshold = std::max(1, (int)(lowerQuery.size() * 25 / 100));
-            if (levenshtein(famNorm, lowerQuery) <= threshold ||
-                levenshtein(nazvNorm, lowerQuery) <= threshold) {
-                isMatch = true;
+            std::vector<std::string> bookWords = splitToWords(famNorm + " " + nazvNorm);
+
+            for (const auto& qWord : queryWords) {
+                for (const auto& bWord : bookWords) {
+                    int threshold = std::max(1, (int)(bWord.size() * 40 / 100));
+
+                    if (levenshtein(bWord, qWord) <= threshold) {
+                        isMatch = true;
+                        break;
+                    }
+                }
+                if (isMatch) break;
             }
         }
 
@@ -328,12 +349,9 @@ void libSercher(const std::vector<Book>& data)
 
         auto results = searchBooks(data, query);
 
-        if (results.empty())
-        {
+        if (results.empty()) {
             std::cout << "Нічого не знайдено\n";
-        }
-        else
-        {
+        } else {
             std::cout << "\nЗнайдені результати:\n";
             printLibDataBase(results);
         }
